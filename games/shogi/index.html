@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#213f36">
+<title>ふたり将棋 | SYAMOWEB</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--ink:#30291f;--cream:#f7f1e3;--gold:#e0bf84;--serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;font-family:"Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;color:var(--cream)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background-color:#213f36;background-image:repeating-linear-gradient(45deg,transparent 0 3px,#ffffff04 3px 4px),radial-gradient(ellipse at 50% 40%,#36574a,transparent 75%);touch-action:manipulation}
+button{font:inherit;cursor:pointer;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #2a7dd4;outline-offset:2px;z-index:2}
+button:disabled{cursor:default}
+.mast{background:#f7f2e8;color:var(--ink);border-bottom:4px double #a69a7c}
+header{min-height:78px;max-width:1320px;margin:auto;padding:12px clamp(16px,4vw,64px);display:flex;align-items:center;gap:14px}
+.seal{background:#a63c2c;color:#fff0d4;display:grid;place-items:center;clip-path:polygon(50% 0,88% 15%,100% 100%,0 100%,12% 15%);width:35px;height:39px;font:bold 23px var(--serif);padding-top:5px}
+h1{font:700 clamp(21px,3vw,33px) var(--serif);letter-spacing:.12em;margin:0}
+nav{display:flex;gap:10px;margin-left:auto}.tool,.undo,.choice{border:1px solid #a69c87;background:transparent;border-radius:6px;min-height:42px;padding:7px 14px;font-weight:600;font-size:.88rem;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.tool:hover,.choice:hover{background:#ebe1ca}svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+main{--board:min(62vw,calc(100svh - 156px),728px);display:grid;grid-template-columns:minmax(0,208px) var(--board) minmax(0,208px);gap:clamp(12px,2.6vw,48px);width:100%;max-width:1360px;margin:auto;padding:32px 20px;justify-content:center;align-content:center;min-height:calc(100svh - 80px)}
+.seat{padding:13px 2px;align-self:end;min-width:0}.seat.north{transform:rotate(180deg);align-self:start}
+.who{display:flex;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid #acb8a173;padding-bottom:10px}
+h2{font:700 clamp(18px,2vw,24px) var(--serif);letter-spacing:.13em;margin:0;white-space:nowrap}
+.state{font-size:.8rem;color:#c0cbbf}.turn .state,.finished .state{color:#ffe5a2;font-weight:700}
+.rack-label{font-size:.8rem;letter-spacing:.1em;color:#e5decb;margin:15px 0 7px}
+.rack{display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:3px;padding:7px;min-height:62px;border:1px solid #90a08880;border-radius:5px;background:#102c2377}
+.empty{color:#bdc9ba;font-size:.82rem;margin:auto}
+.seat-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:13px}
+.undo{min-height:44px;color:var(--cream);border-color:#aaa990;padding:7px 10px}.undo:not(:disabled):hover{background:#ffffff14}.undo:disabled{opacity:.43}
+.ply{font-size:.8rem;color:#ccd2c2;text-align:right}
+.wood{align-self:center;aspect-ratio:1;padding:calc(var(--board)*.039);position:relative;border:1px solid #b87d40;border-radius:5px;background-color:#dbac6a;background-image:repeating-linear-gradient(92deg,transparent 0 6px,#8548130c 7px,transparent 9px 19px),linear-gradient(105deg,#f1cc92,#dfaf6e 48%,#eac287 68%,#dba864);box-shadow:0 5px 0 #9b6738,0 14px 32px #081b1a54;color:#503a23}
+.files,.ranks{position:absolute;display:grid;place-items:center;font:600 clamp(9px,calc(var(--board)*.021),16px) var(--serif)}
+.files{left:3.9%;right:3.9%;top:0;height:3.9%;grid-template-columns:repeat(9,1fr)}
+.ranks{top:3.9%;bottom:3.9%;right:0;width:3.9%;grid-template-rows:repeat(9,1fr)}
+#board{position:relative;display:grid;width:100%;height:100%;grid-template:repeat(9,1fr)/repeat(9,1fr);border-left:1px solid #604629;border-top:1px solid #604629}
+.cell{position:relative;display:grid;place-items:center;border:0;border-right:1px solid #61492d;border-bottom:1px solid #61492d;border-radius:0;background:transparent;padding:0;min-width:0;min-height:0}
+.cell.star::before{content:"";position:absolute;bottom:-3px;right:-3px;width:5px;height:5px;background:#57402b;border-radius:50%;z-index:1;pointer-events:none}
+.cell.last{background:#fff2be61}.cell.selected{background:#83a271}.cell.target::after{content:"";position:absolute;width:21%;aspect-ratio:1;border-radius:50%;background:#244b3c90;pointer-events:none}
+.cell.target:has(.piece)::after{inset:2px;border:3px solid #2c6652;background:none;width:auto;aspect-ratio:auto;border-radius:0}
+.piece{--shape:polygon(50% 0,85% 15%,100% 100%,0 100%,15% 15%);display:grid;place-items:center;position:relative;isolation:isolate;clip-path:var(--shape);width:82%;height:87%;padding-top:6%;color:#2f2319;background:#8b6036;font-family:var(--serif);font-size:calc(var(--board)*.054);font-weight:800;line-height:1;user-select:none}
+.piece::before{position:absolute;content:"";inset:1px 1px 3px;clip-path:var(--shape);z-index:-1;background:repeating-linear-gradient(91deg,transparent 0 6px,#b9793410 7px,transparent 8px 13px),linear-gradient(110deg,#f7d697,#f9dfae 45%,#e5bc7e)}
+.piece.flip{transform:rotate(180deg)}.piece.promoted{color:#a33123}
+.hand-piece{position:relative;width:41px;height:44px;border:0;background:transparent;padding:2px}.hand-piece .piece{width:100%;height:100%;font-size:24px}.hand-piece:disabled{opacity:.8}.hand-piece.selected{background:#a6bc8a;border-radius:4px}
+.qty{position:absolute;right:0;bottom:0;background:#263e32;border:1px solid #d4c8aa;color:#fff;border-radius:8px;font:600 12px/1.1 sans-serif;padding:0 3px}
+dialog{color:var(--ink);background:var(--cream);border:1px solid #c1a77d;border-radius:10px;padding:24px;max-width:min(92vw,380px);box-shadow:0 12px 55px #0005}
+dialog::backdrop{background:#12282199}dialog.reverse .dialog-body{transform:rotate(180deg)}
+dialog h2{font-size:22px}dialog p{line-height:1.8}dialog footer{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.choice.primary{background:#244c3c;color:white;border-color:#244c3c}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:779px),(orientation:portrait){
+ main{--board:min(94vw,calc(100svh - 320px),760px);--board:max(min(94vw,450px),min(94vw,calc(100svh - 320px),760px));grid-template-columns:var(--board);gap:12px;padding:15px 0;min-height:calc(100svh - 70px)}
+ .seat{padding:0;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}.who{border:0;display:grid;padding:0;gap:0}.rack-wrap{min-width:0}.rack-label{display:none}.rack{min-height:50px;padding:2px 5px}.seat-foot{margin:0;flex-direction:column;gap:0}.ply{font-size:.72rem}
+ header{min-height:62px}.tool{padding:6px 10px}
+}
+@media(max-width:440px){header{gap:7px;padding:8px 10px}nav{gap:4px}.tool{font-size:.75rem;padding:5px 8px;gap:4px}.seal{width:26px;height:30px;font-size:18px}.hand-piece{width:33px;height:39px}.undo{padding:5px 7px}.seat{gap:7px}}
+body{display:flex;flex-direction:column}
+main{flex:1;min-height:auto}
+</style>
+</head>
+<body>
+<div class="mast"><header><span class="seal" aria-hidden="true">将</span><h1>ふたり将棋</h1><nav aria-label="対局メニュー"><button class="tool" id="help">遊び方</button><button class="tool" id="restart">新しい対局</button></nav></header></div>
+<main aria-label="対局">
+ <section class="seat north" aria-label="後手"></section>
+ <div class="wood"><div class="files" aria-hidden="true"></div><div class="ranks" aria-hidden="true"></div><div id="board" role="group" aria-label="将棋盤"></div></div>
+ <section class="seat south" aria-label="先手"></section>
+</main>
+<p id="announcement" class="sr" aria-live="polite"></p>
+<!-- JTC将棋の move-wood.wav を単体HTML用に埋め込む -->
+<audio id="move-sound" preload="auto" src="data:audio/wav;base64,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OwDk/2//Uv+y/zYAdwBtAE0ALADx/6X/if/D/yAASAAsAAwAFgAtABsA2v+e/5b/x/8RAEYASgAmAAgAFgA5ADQA8f+b/3b/kP/N/xMAXACLAHoAKADZ/87/+v8RAO7/u/+3/+X/FQAjABoAFwAgACgAHwD//9b/wv/a/w4ALgAXAN7/uf/H//7/OgBUADsA/f/K/87//v8cAP//0f/X/xwAXgBbABwA0v+d/4b/nf/v/1UAggBYABcAEAA/AEkA8/9v/yr/Y//y/3oArwCEACgA3//S/+//BwD3/8f/nv+f/9f/MwB8AH8ANgDd/7n/0v/3//v/6v/n//7/GAAmACsAKgAZAPX/0v/K/+D/AgAcACIAEADu/9P/2/8EADAAQAAwABEA8P/V/8n/1//z/wMA+P/o//b/JwBUAFIAHgDd/7n/wP/e//n/BQALABEAGAAZABIABwD4/+j/4P/r/wYAHQAeAA4AAgD///3/8v/p/+7/+/8BAP3//v8KABUAEwAKAAUABAD6/+f/3v/w/xAAJAAbAAEA6//n//H///8IAAcAAQAAAAcADgAMAAAA9f/z//f/+//+/wIABgAFAAAA//8FAAoABQD7//f/AAALAAwAAAD0//L/9//8//7/AAAFAAgABwAEAAMAAwD///f/8v/2////BgAHAAUABgAIAAgAAwD8//f/9v/5//7/AgADAAMABQAGAAUAAQD7//n/+//9//7///8CAAQAAwABAAAAAQABAAAA/f/9////AQACAAEAAAAAAAAAAAAAAAAA/////wAAAAABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"></audio>
+<dialog aria-labelledby="dialog-title"><div class="dialog-body"><h2 id="dialog-title"></h2><p id="dialog-text"></p><footer></footer></div></dialog>
+<script id="rules">
+"use strict";
+const Shogi = (() => {
+  const P=1, L=2, N=3, S=4, G=5, B=6, R=7, K=8;
+  const col = i => i % 9;
+  const row = i => Math.floor(i / 9);
+  const base = type => type > K ? type - 8 : type;
+  function initial() {
+    const board = Array(81).fill(0);
+    const back = [L,N,S,G,K,G,S,N,L];
+    for (let x=0; x<9; x++) {
+      board[x]=-back[x]; board[18+x]=-P;
+      board[54+x]=P; board[72+x]=back[x];
+    }
+    board[10]=-R; board[16]=-B; board[64]=B; board[70]=R;
+    return {board, hands:[Array(8).fill(0),Array(8).fill(0)], turn:1, last:null};
+  }
+  const pocket = side => side===1 ? 0 : 1;
+  function reaches(board, from, to) {
+    if (from===to || !board[from]) return false;
+    const dx=col(to)-col(from), dy=row(to)-row(from);
+    const ax=Math.abs(dx), ay=Math.abs(dy), forward=-dy*Math.sign(board[from]);
+    const step=Math.max(ax,ay), type=Math.abs(board[from]);
+    switch (type) {
+      case P: return dx===0 && forward===1;
+      case N: return ax===1 && forward===2;
+      case S: return forward===1 && ax<=1 || forward===-1 && ax===1;
+      case G: case P+8: case L+8: case N+8: case S+8:
+        return step===1 && !(forward===-1 && ax===1);
+      case K: return step===1;
+      case L: if (dx!==0 || forward<=0) return false; break;
+      case B+8: if (step===1) return true;
+        // The promoted bishop also keeps its diagonal slide.
+      case B: if (ax!==ay) return false; break;
+      case R+8: if (step===1) return true;
+      case R: if (dx!==0 && dy!==0) return false; break;
+      default: return false;
+    }
+    const offset=Math.sign(dx)+9*Math.sign(dy);
+    for (let i=from+offset; i!==to; i+=offset) if (board[i]) return false;
+    return true;
+  }
+  function checked(board, side) {
+    const king=board.indexOf(side*K);
+    return board.some((piece, i) => piece*side<0 && reaches(board,i,king));
+  }
+  function depth(i,side) { return side===1 ? row(i) : 8-row(i); }
+  function dead(type,i,side) {
+    const d=depth(i,side);
+    return ((type===P || type===L) && d===0) || (type===N && d<2);
+  }
+  // A source of -1 denotes a drop. The caller commits only generated moves.
+  function apply(state, move) {
+    const board=state.board.slice(), hands=state.hands.map(h=>h.slice());
+    const {from,to,type,promote}=move, side=state.turn, hand=hands[pocket(side)];
+    if (from<0) hand[type]--;
+    else board[from]=0;
+    if (board[to]) hand[base(Math.abs(board[to]))]++;
+    board[to]=side*(type+(promote?8:0));
+    return {board,hands,turn:-side,last:move};
+  }
+  function* options(state, from, dropType=0) {
+    const {board,turn}=state;
+    if (from<0 ? !state.hands[pocket(turn)][dropType] : !(board[from]*turn>0)) return;
+    const type=from<0 ? dropType : Math.abs(board[from]);
+    for (let to=0; to<81; to++) {
+      if (board[to]*turn>0 || Math.abs(board[to])===K) continue;
+      if (from<0) {
+        if (board[to] || dead(type,to,turn)) continue;
+        if (type===P && board.some((piece,i)=>piece===P*turn && col(i)===col(to))) continue;
+      } else if (!reaches(board,from,to)) continue;
+      const mandatory=from>=0 && dead(type,to,turn);
+      const promote=from>=0 && type<K && type!==G && Math.min(depth(from,turn),depth(to,turn))<3;
+      const move={from,to,type,promote:mandatory};
+      const next=apply(state,move);
+      if (checked(next.board,turn)) continue;
+      // A directly checking pawn drop cannot be answered by a blocking drop.
+      if (from<0 && type===P && next.board[to-9*turn]===-K*turn && !hasMove(next,false)) continue;
+      yield move;
+      if (promote && !mandatory) yield {...move,promote:true};
+    }
+  }
+  function hasMove(state, includeDrops=true) {
+    for (let from=0; from<81; from++)
+      if (state.board[from]*state.turn>0 && !options(state,from).next().done) return true;
+    if (includeDrops) for (let type=P; type<=R; type++)
+      if (!options(state,-1,type).next().done) return true;
+    return false;
+  }
+  const key = state => [state.turn,...state.board,...state.hands.flat()].join(',');
+  const name = side => side===1 ? '先手' : '後手';
+  function result(history) {
+    const now=history.at(-1);
+    if (!hasMove(now)) return name(-now.turn)+'の勝ち'+(checked(now.board,now.turn) ? '（詰み）' : '（合法手なし）');
+    const current=key(now), repeats=[];
+    history.forEach((state,i)=>{ if (key(state)===current) repeats.push(i); });
+    if (repeats.length<4) return '';
+    const cycle=history.slice(repeats.at(-4)+1);
+    for (const side of [1,-1]) {
+      if (cycle.filter(s=>s.turn===-side).every(s=>checked(s.board,s.turn)))
+        return name(-side)+'の勝ち（連続王手の千日手）';
+    }
+    return '千日手・指し直し';
+  }
+  return {initial,options,apply,result,checked,pocket,name};
+})();
+</script>
+<script>
+"use strict";
+const $ = selector => document.querySelector(selector);
+const ranks='一二三四五六七八九';
+const glyphs=['','歩','香','桂','銀','金','角','飛','玉','と','杏','圭','全','','馬','龍'];
+const board=$('#board'), dialog=$('dialog'), seats=[$('.south'),$('.north')];
+const moveSound=$('#move-sound');
+let historyList=[Shogi.initial()], selected=null, moves=[], outcome='';
+const current=()=>historyList.at(-1);
+function glyph(type,side){return type===8 && side===-1 ? '王' : glyphs[type];}
+function piece(type,side,flip) {
+  const el=document.createElement('span');
+  el.className='piece'+(type>8?' promoted':'')+(flip?' flip':'');
+  el.textContent=glyph(type,side);
+  return el;
+}
+function coordinate(i){return (9-i%9)+ranks[Math.floor(i/9)];}
+for (const [selector,labels] of [['.files','９８７６５４３２１'],['.ranks',ranks]]) {
+  for (const label of labels) {
+    const el=document.createElement('span'); el.textContent=label; $(selector).append(el);
+  }
+}
+for (let i=0;i<81;i++) {
+  const cell=document.createElement('button');cell.className='cell';
+  if ([20,23,47,50].includes(i)) cell.classList.add('star');
+  cell.addEventListener('click',()=>tap(i));
+  board.append(cell);
+}
+for (const [i,seat] of seats.entries()) {
+  seat.innerHTML='<div class="who"><h2></h2><span class="state"></span></div><div class="rack-wrap"><p class="rack-label">持ち駒</p><div class="rack" role="group" aria-label="持ち駒"></div></div><div class="seat-foot"><button class="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M5 10h9a6 6 0 0 1 0 12" transform="translate(0 -2)"/></svg>まった</button><span class="ply"></span></div>';
+  seat.querySelector('h2').textContent=i===0?'先手':'後手';
+  seat.querySelector('.undo').addEventListener('click',()=>{
+    if (historyList.length>1) {historyList.pop(); refresh();}
+  });
+}
+function clearSelection(){selected=null;moves=[];}
+function refresh(){
+  clearSelection();outcome=Shogi.result(historyList);render();
+}
+function choose(from,type=0){
+  if (selected && selected.from===from && selected.type===type) clearSelection();
+  else {selected={from,type};moves=[...Shogi.options(current(),from,type)];}
+  render();
+}
+function commit(move){
+  historyList.push(Shogi.apply(current(),move));
+  moveSound.currentTime=0;
+  moveSound.play().catch(()=>{}); // 音声が制限された端末でも対局を続ける。
+  refresh();
+}
+function promptBox(title,body,buttons,reverse=false) {
+  $('#dialog-title').textContent=title;$('#dialog-text').textContent=body;
+  dialog.classList.toggle('reverse',reverse);
+  const footer=dialog.querySelector('footer');footer.replaceChildren();
+  for (const [label,action,primary] of buttons) {
+    const button=document.createElement('button');
+    button.className='choice'+(primary?' primary':'');button.textContent=label;
+    button.onclick=()=>{dialog.close();if(action) action();};footer.append(button);
+  }
+  dialog.showModal();
+}
+function tap(i){
+  const state=current();
+  if (outcome) return;
+  if (state.board[i]*state.turn>0) {choose(i);return;}
+  const choices=moves.filter(m=>m.to===i);
+  if (choices.length===1) commit(choices[0]);
+  else if (choices.length===2) {
+    const type=choices[0].type;
+    promptBox('成りますか？',coordinate(i)+'の'+glyph(type,state.turn)+'を'+glyph(type+8,state.turn)+'にできます。',
+      [['成る',()=>commit(choices[1]),true],['成らない',()=>commit(choices[0])],['戻る']],state.turn===-1);
+  } else {clearSelection();render();}
+}
+function render(){
+  const state=current(), ply=historyList.length-1, inCheck=Shogi.checked(state.board,state.turn);
+  Array.from(board.children).forEach((cell,i)=>{
+    const v=state.board[i], type=Math.abs(v), side=Math.sign(v);
+    cell.replaceChildren();
+    if (v) cell.append(piece(type,side,side===-1));
+    cell.classList.toggle('target',moves.some(m=>m.to===i));
+    cell.classList.toggle('selected',selected?.from===i);
+    cell.classList.toggle('last',state.last?.to===i);
+    cell.setAttribute('aria-label',coordinate(i)+' '+(v?Shogi.name(side)+glyph(type,side):'空き'));
+    cell.setAttribute('aria-pressed',String(selected?.from===i));
+  });
+  seats.forEach((seat,index)=>{
+    const side=index===0?1:-1,active=side===state.turn;
+    seat.classList.toggle('turn',active && !outcome);
+    seat.classList.toggle('finished',!!outcome);
+    seat.querySelector('.state').textContent=outcome || (active ? (inCheck?'王手':'手番') : '待機中');
+    seat.querySelector('.ply').textContent=ply+'手目';
+    seat.querySelector('.undo').disabled=ply===0;
+    const rack=seat.querySelector('.rack');rack.replaceChildren();
+    const hand=state.hands[index];
+    for (const type of [7,6,5,4,3,2,1]) {
+      if (!hand[type]) continue;
+      const btn=document.createElement('button');btn.className='hand-piece';
+      btn.disabled=!active || !!outcome;btn.append(piece(type,side,false));
+      btn.setAttribute('aria-label',Shogi.name(side)+'の持ち駒 '+glyph(type,side)+hand[type]+'枚');
+      btn.classList.toggle('selected',active && selected?.from===-1 && selected.type===type);
+      if (hand[type]>1) {
+        const n=document.createElement('span');n.className='qty';n.textContent=hand[type];btn.append(n);
+      }
+      btn.onclick=()=>choose(-1,type);rack.append(btn);
+    }
+    if (!rack.children.length) {const empty=document.createElement('span');empty.className='empty';empty.textContent='持ち駒なし';rack.append(empty);}
+  });
+  $('#announcement').textContent=outcome || (ply+'手目。'+Shogi.name(state.turn)+'の手番。'+(inCheck?'王手。':''));
+}
+$('#help').onclick=()=>promptBox('遊び方','下が先手、上が後手です。自分の駒をタップし、印のついたマスをタップして指します。取った駒は自分の持ち駒から選んで打てます。「まった」で直前の1手を戻せます。',[['閉じる',null,true]]);
+$('#restart').onclick=()=>promptBox('新しい対局','今の対局を終了して、初期配置から始めますか？',[['続ける'],['最初から始める',()=>{historyList=[Shogi.initial()];refresh();},true]]);
+render();
+</script>
+</body>
+</html>
