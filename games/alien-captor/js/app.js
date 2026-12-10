@@ -7,7 +7,7 @@
   let state = null;
   let locked = false;
   let selectedUnit = 0;
-  let mode = 'search';
+  let pendingAction = null;
   let target = null;
   let notice = '';
   let error = '';
@@ -21,6 +21,7 @@
   const findBuilding = (id) => G.BUILDINGS.find((b) => b.id === id);
   const coord = (r, c) => ({ x: 12 + c * 19, y: 12 + r * 19 });
   const clearSelection = () => { target = null; error = ''; };
+  const actionDialog = document.getElementById('action-dialog');
   function focusControl(action, id) {
     const control = Array.from(app.querySelectorAll('[data-action]')).find((el) => el.dataset.action === action && (id === undefined || el.dataset.id === String(id)) && !el.disabled);
     if (control) control.focus({ preventScroll: true });
@@ -42,9 +43,9 @@
     if (!preview && state && !locked) {
       if (state.phase === 'setup' && state.helicopters.includes(null)) legalJunctions = G.INTERSECTIONS.filter((j) => !view.helicopters.includes(j.id)).map((j) => j.id);
       if (state.phase === 'alien') legalBuildings = G.legalAlienMoves(state);
-      if (state.phase === 'defense' && !state.acted[selectedUnit]) {
-        if (mode === 'search') legalBuildings = G.searchableBuildings(state, selectedUnit);
-        else legalJunctions = G.legalHelicopterMoves(state, selectedUnit);
+      if (state.phase === 'defense' && Number.isInteger(selectedUnit) && !state.acted[selectedUnit]) {
+        legalBuildings = G.searchableBuildings(state, selectedUnit);
+        legalJunctions = G.legalHelicopterMoves(state, selectedUnit);
       }
     }
     const path = (secret || finished) && view.trail.length > 1 ? `<svg class="route-layer" viewBox="0 0 100 100" aria-hidden="true"><polyline points="${view.trail.map((t) => { const b = findBuilding(t.building); const p = coord(b.row, b.col); return `${p.x},${p.y}`; }).join(' ')}"/></svg>` : '';
@@ -91,7 +92,7 @@
       return `<p class="eyebrow alien-text">ALIEN / PRIVATE VIEW</p><div class="side-role-icon alien">${alienIcon()}</div><h2>${state.round === 1 ? '最初の潜伏先を選ぶ' : '次のビルへ潜伏する'}</h2><p class="panel-instruction">${state.round === 1 ? 'どのビルからでも始められます。防衛軍の配置を見て、逃走の起点を決めましょう。' : '光っているビルへ移動できます。過去に訪れたビルには戻れません。'}</p><div class="alien-status"><div><span>現在地</span><strong>${view.alien || '未配置'}</strong></div><div><span>移動候補</span><strong>${G.legalAlienMoves(state).length}<small> 棟</small></strong></div></div><div class="target-summary"><span>次の潜伏先</span><strong>${target || '—'}</strong></div><button class="primary-button full" data-action="commit" ${target ? '' : 'disabled'}>ここに潜伏して交代 <span>→</span></button><p class="context-note">この画面はエイリアン専用です。<br>潜伏を確定すると、自動で画面を隠します。</p><div class="private-legend"><span class="legend-route"></span><span>線と番号は、あなただけの移動履歴</span></div>`;
     }
     const remaining = view.acted.filter((x) => !x).length;
-    return `<p class="eyebrow">EARTH DEFENSE FORCE</p><h2>潜伏先を突き止めろ。</h2><p class="panel-instruction">行動する機体を選び、移動か捜索を指示してください。行動順は自由です。</p><div class="unit-list-label"><span>出動部隊</span><span>残り ${remaining} アクション</span></div>${unitCards(view)}<div class="action-toggle" role="group" aria-label="行動の種類"><button class="${mode === 'move' ? 'active' : ''}" data-action="mode" data-id="move" aria-pressed="${mode === 'move'}"><span>↗</span> 移動する</button><button class="${mode === 'search' ? 'active' : ''}" data-action="mode" data-id="search" aria-pressed="${mode === 'search'}"><span>⌖</span> 捜索する</button></div><p class="action-help">${mode === 'search' ? '機体の周囲4棟から、ビルを1棟選択。' : '上下左右に隣り合う、空いた交差点を選択。'}</p><div class="target-summary"><span>${mode === 'search' ? '捜索するビル' : '移動する交差点'}</span><strong>${target || '—'}</strong></div><button class="primary-button full" data-action="commit" ${target ? '' : 'disabled'}>${unitNames[selectedUnit]}号機で${mode === 'search' ? '捜索' : '移動'}する <span>→</span></button>`;
+    return `<p class="eyebrow">EARTH DEFENSE FORCE</p><h2>潜伏先を突き止めろ。</h2><p class="panel-instruction">盤面のヘリコプターを選び、光っているビルか交差点を選んでください。行動順は自由です。</p><div class="unit-list-label"><span>出動部隊</span><span>残り ${remaining} アクション</span></div>${unitCards(view)}<div class="board-action-guide"><p><span aria-hidden="true">⌖</span><strong>ビルを選ぶ</strong><small>捜査を確認</small></p><p><span aria-hidden="true">↗</span><strong>交差点を選ぶ</strong><small>移動を確認</small></p></div><p class="context-note">${Number.isInteger(selectedUnit) ? `${unitNames[selectedUnit]}号機を選択中。対象を選ぶと確認画面が開きます。` : 'まず、行動するヘリコプターを選んでください。'}<br>確認するまでは、行動を消費しません。</p>`;
   }
 
   function intelligenceHtml(view) {
@@ -103,7 +104,7 @@
     const secret = state.phase === 'alien' && !locked;
     const view = secret ? G.alienView(state) : G.publicView(state);
     const phaseLabel = state.phase === 'setup' ? '部隊配備' : secret ? 'エイリアンの潜伏' : '地球防衛軍の追跡';
-    const guidance = state.phase === 'setup' ? state.helicopters.includes(null) ? '＋ の交差点を選んで、3機を配備してください。' : '配備完了。「エイリアンへ交代」で作戦を始めましょう。' : secret ? '枠が光っているビルから潜伏先を選んでください。' : mode === 'search' ? '捜索できるビルが光っています。1棟を選択してください。' : '移動できる交差点が光っています。1か所を選択してください。';
+    const guidance = state.phase === 'setup' ? state.helicopters.includes(null) ? '＋ の交差点を選んで、3機を配備してください。' : '配備完了。「エイリアンへ交代」で作戦を始めましょう。' : secret ? '枠が光っているビルから潜伏先を選んでください。' : Number.isInteger(selectedUnit) ? `${unitNames[selectedUnit]}号機：ビルを選ぶと捜査、＋ の交差点を選ぶと移動を確認します。` : '盤面のヘリコプターを選んでください。行動できる場所が光ります。';
     app.innerHTML = `<section class="operation"><div class="operation-heading"><div><p class="eyebrow">OPERATION / SECTOR 07</p><h1>都市封鎖作戦<span class="phase-badge ${secret ? 'private' : ''}">${secret ? '● 非公開' : state.phase === 'setup' ? '準備中' : '● 共有画面'}</span></h1></div><div class="operation-status"><span>${phaseLabel}</span><strong>${String(state.round).padStart(2, '0')}<small> / 11</small></strong></div></div><div class="game-layout"><div class="map-column"><section class="map-panel"><div class="map-heading"><span><i class="live-dot"></i> TACTICAL CITY MAP</span><span>25 BLOCKS / 16 JUNCTIONS</span></div>${boardHtml(view, { secret })}<div class="map-guidance"><span aria-hidden="true">⌖</span>${guidance}</div></section>${timeline()}<div class="map-legend"><span><i class="trace-dot yellow"></i> 第1ラウンド</span><span><i class="trace-dot red"></i> 第6ラウンド</span><span><i class="trace-dot blue"></i> その他の痕跡</span></div></div><aside class="command-column"><section class="command-panel">${sidebarHtml(view, secret)}${error ? `<p class="error-message" role="alert">${esc(error)}</p>` : ''}</section>${notice ? `<div class="notice" role="status"><span>⌖</span><p>${esc(notice)}</p></div>` : ''}${intelligenceHtml(G.publicView(state))}</aside></div></section>`;
   }
 
@@ -134,12 +135,13 @@
   }
 
   function start() {
-    state = G.createGame(); locked = false; selectedUnit = 0; mode = 'search'; notice = ''; clearSelection(); render();
+    pendingAction = null; actionDialog.close();
+    state = G.createGame(); locked = false; selectedUnit = 0; notice = ''; clearSelection(); render();
     focusControl('junction');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  function commit() {
+  function commit(defenseAction = null) {
     const phase = state.phase;
     try {
       if (phase === 'setup') {
@@ -147,25 +149,53 @@
         if (count === 3) { G.startGame(state); locked = true; }
         else { G.placeHelicopter(state, count, target); selectedUnit = Math.min(count + 1, 2); }
       } else if (phase === 'alien') {
-        G.moveAlien(state, target); locked = state.phase !== 'finished'; selectedUnit = 0; mode = 'search'; notice = '';
+        G.moveAlien(state, target); locked = state.phase !== 'finished'; selectedUnit = null; notice = '';
       } else if (phase === 'defense') {
+        if (!defenseAction) return;
         const logStart = state.logs.length;
-        G.actHelicopter(state, selectedUnit, mode, target);
+        G.actHelicopter(state, defenseAction.unit, defenseAction.action, defenseAction.target);
         notice = state.logs.slice(logStart).find((entry) => ['move', 'trace', 'empty', 'capture'].includes(entry.type))?.text || '';
         if (state.phase === 'alien') { locked = true; }
-        else if (state.phase === 'defense') selectedUnit = state.acted.findIndex((x) => !x);
+        selectedUnit = null;
       }
       clearSelection(); render();
       if (state.phase === 'finished') focusControl('play-again');
       else if (locked) focusControl('unlock');
       else if (state.phase === 'setup') focusControl(state.helicopters.includes(null) ? 'junction' : 'commit');
-      else focusControl('unit', selectedUnit);
+      else focusControl('unit');
       if (locked || state.phase === 'finished') window.scrollTo({ top: 0, behavior: 'instant' });
     } catch (e) { error = e.message; render(); }
   }
 
+  function requestDefenseAction(action, destination) {
+    if (!state || state.phase !== 'defense' || locked || !Number.isInteger(selectedUnit) || state.acted[selectedUnit]) return;
+    const allowed = action === 'search' ? G.searchableBuildings(state, selectedUnit) : G.legalHelicopterMoves(state, selectedUnit);
+    if (!allowed.includes(destination)) return;
+    target = destination;
+    error = '';
+    pendingAction = { unit: selectedUnit, action, target: destination };
+    render();
+    const search = action === 'search';
+    document.getElementById('action-title').textContent = search ? '捜査しますか？' : '移動しますか？';
+    document.getElementById('action-description').textContent = search
+      ? `${unitNames[selectedUnit]}号機で、ビル ${destination} を捜査します。この機体の行動を1回使います。`
+      : `${unitNames[selectedUnit]}号機を、交差点 ${destination} へ移動します。この機体の行動を1回使います。`;
+    document.getElementById('confirm-action-button').textContent = search ? '捜査する' : '移動する';
+    actionDialog.showModal();
+  }
+
+  function cancelDefenseAction() {
+    const cancelled = pendingAction;
+    pendingAction = null;
+    actionDialog.close();
+    clearSelection();
+    render();
+    if (cancelled) focusControl(cancelled.action === 'search' ? 'building' : 'junction', cancelled.target);
+  }
+
   function conceal() {
     if (state && !locked && ['alien', 'defense'].includes(state.phase)) {
+      pendingAction = null; actionDialog.close();
       locked = true; clearSelection(); document.getElementById('rules-dialog').close(); document.getElementById('restart-dialog').close(); render(); focusControl('unlock');
     }
   }
@@ -179,16 +209,27 @@
     if (action === 'close-rules') { document.getElementById('rules-dialog').close(); return; }
     if (action === 'cancel-restart') { document.getElementById('restart-dialog').close(); return; }
     if (action === 'restart' || action === 'home') { if (state) document.getElementById('restart-dialog').showModal(); return; }
-    if (action === 'confirm-restart') { document.getElementById('restart-dialog').close(); state = null; locked = false; clearSelection(); notice = ''; render(); return; }
+    if (action === 'confirm-restart') { document.getElementById('restart-dialog').close(); pendingAction = null; actionDialog.close(); state = null; locked = false; clearSelection(); notice = ''; render(); return; }
     if (action === 'start' || action === 'play-again' || action === 'reset-setup') { start(); return; }
     if (action === 'hide') { conceal(); return; }
     if (action === 'unlock') { locked = false; clearSelection(); render(); focusControl(state.phase === 'alien' ? 'building' : 'unit'); return; }
     if (!state || locked || state.phase === 'finished') return;
+    if (action === 'cancel-action') { cancelDefenseAction(); return; }
+    if (action === 'confirm-action') {
+      const confirmed = pendingAction;
+      pendingAction = null;
+      actionDialog.close();
+      if (confirmed) commit(confirmed);
+      return;
+    }
     if (action === 'unit' && state.phase === 'defense') { selectedUnit = Number(button.dataset.id); clearSelection(); render(); }
-    if (action === 'mode' && state.phase === 'defense') { mode = button.dataset.id; clearSelection(); render(); }
-    if (action === 'building' || action === 'junction') { target = button.dataset.id; error = ''; render(); focusControl('commit'); }
+    if (action === 'building' || action === 'junction') {
+      if (state.phase === 'defense') requestDefenseAction(action === 'building' ? 'search' : 'move', button.dataset.id);
+      else { target = button.dataset.id; error = ''; render(); focusControl('commit'); }
+    }
     if (action === 'commit') commit();
   });
+  actionDialog.addEventListener('cancel', (event) => { event.preventDefault(); cancelDefenseAction(); });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) conceal();
   });

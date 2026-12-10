@@ -32,12 +32,18 @@
     <p class="dialog-lead">エイリアン1人と、地球防衛軍1〜3人。1台の端末を交代して使います。防衛軍は人数に関係なく3機すべてを操作します。</p>
     <div class="manual-step"><b>01</b><div><h3>防衛軍を配備する</h3><p>防衛軍が先に、3機をそれぞれ別の交差点に置きます。ビルが5×5棟、交差点が4×4か所ある街です。</p></div></div>
     <div class="manual-step"><b>02</b><div><h3>エイリアンが潜伏する</h3><p>防衛軍は画面を見ないでください。最初は好きなビルへ。次からは上下左右に隣り合う、まだ訪れていないビルへ必ず1棟移動します。斜め移動・待機・再訪はできません。</p></div></div>
-    <div class="manual-step"><b>03</b><div><h3>防衛軍が行動する</h3><p>各機が1回ずつ、<strong>隣の交差点へ移動</strong>、または<strong>現在の交差点の周囲4棟から1棟を捜索</strong>します。行動順は自由。斜め移動や、他の機体と同じ交差点への移動はできません。</p></div></div>
+    <div class="manual-step"><b>03</b><div><h3>防衛軍が行動する</h3><p>各機が1回ずつ、<strong>隣の交差点へ移動</strong>、または<strong>現在の交差点の周囲4棟から1棟を捜索</strong>します。盤面のヘリを選び、ビルなら「捜査しますか？」、交差点なら「移動しますか？」の確認で実行します。キャンセルや Esc では行動を消費しません。行動順は自由。斜め移動や、他の機体と同じ交差点への移動はできません。</p></div></div>
     <div class="manual-step"><b>04</b><div><h3>見つけた痕跡から経路を読む</h3><p>エイリアンは訪れたすべてのビルに痕跡を残します。捜索して初めて公開され、残り続けます。黄色は1ラウンド目、赤色は6ラウンド目、青色はそれ以外。青色から正確なラウンドはわかりません。</p></div></div>
     <div class="trace-key"><span><i class="trace-dot yellow"></i> R1 / 最初の潜伏</span><span><i class="trace-dot red"></i> R6 / 中間地点</span><span><i class="trace-dot blue"></i> その他の痕跡</span></div>
     <div class="victory-rules"><p><strong>エイリアンの勝利</strong><br>11ラウンド目の防衛軍の行動終了まで逃げ切る。</p><p><strong>地球防衛軍の勝利</strong><br>エイリアンがいるビルを捜索する、またはエイリアンの移動先がなくなる。</p></div>
     <p class="manual-note">捜索時に何もなかったビルにも、後からエイリアンが入ることがあります。機体が近づくだけでは捕獲できません。交代画面が出たら端末を渡し、表示された役割の人だけが操作してください。</p>
     <button class="primary-button full" data-action="close-rules">了解、作戦へ戻る <span>↗</span></button>
+  </dialog>
+  <dialog id="action-dialog" aria-labelledby="action-title" aria-describedby="action-description">
+    <p class="eyebrow">CONFIRM ORDER</p>
+    <h2 id="action-title">捜査しますか？</h2>
+    <p id="action-description" class="dialog-lead"></p>
+    <div class="dialog-buttons"><button class="secondary-button" data-action="cancel-action">キャンセル</button><button id="confirm-action-button" class="primary-button" data-action="confirm-action" autofocus>捜査する</button></div>
   </dialog>
   <dialog id="restart-dialog" aria-labelledby="restart-title">
     <p class="eyebrow">RESET OPERATION</p><h2 id="restart-title">作戦をやり直しますか？</h2>
