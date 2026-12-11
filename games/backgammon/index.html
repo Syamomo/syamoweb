@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#efe9df">
-  <meta name="description" content="端末を挟んで、ふたりでバックギャモン。木製の盤と白黒の駒で楽しむ、1局ごとの対戦。">
+  <meta name="description" content="4段階のCPU対戦も、同じ端末で向かい合う2人対戦も。木製の盤で楽しむバックギャモン。">
   <title>バックギャモン — SYAMOWEB</title>
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -13,23 +13,22 @@
   <div class="app">
     <header class="page-header">
       <a class="brand" href="../../">SYAMOWEB<span> / </span></a>
-      <h1>バックギャモン</h1>
-      <span class="edition">ふたりで、向かい合って。</span>
-      <div class="header-actions"><button type="button" id="rules-button">遊び方</button><button type="button" id="reset-button">はじめから</button></div>
+      <h1>バックギャモン <span id="mode-label" class="mode-label">CPU対戦・初級</span></h1>
+      <div class="header-actions"><button type="button" id="setup-button">対戦を選ぶ</button><button type="button" id="rules-button">遊び方</button><button type="button" id="reset-button">はじめから</button></div>
     </header>
-    <main class="table" aria-label="2人用バックギャモン">
-      <section class="player-rail black-rail" id="black-rail" aria-label="黒の操作"></section>
+    <main class="table" aria-label="CPU対戦バックギャモン">
+      <section class="player-rail black-rail" id="black-rail" aria-label="CPU・黒の状況"></section>
       <div class="board-frame">
         <div class="board" id="board" aria-label="バックギャモンの盤"></div>
       </div>
       <section class="player-rail white-rail" id="white-rail" aria-label="白の操作"></section>
     </main>
-    <footer class="page-footer"><span>駒を選ぶ → 移動先をタップ → 手番を確定</span><span>1局勝負<span class="separator"> · </span>2人用</span></footer>
+    <footer class="page-footer"><span>駒を選ぶ → 移動先をタップ → 手番を確定</span><span>1局勝負<span class="separator"> · </span><span id="footer-mode">CPU対戦</span></span></footer>
     <p class="portrait-note">横向きにすると、盤が大きくなって遊びやすくなります。</p>
   </div>
   <dialog id="rules-dialog" aria-labelledby="rules-title">
-    <div class="dialog-heading"><div><p class="eyebrow">HOW TO PLAY</p><h2 id="rules-title">ふたりで、バックギャモン。</h2></div><button type="button" data-close="rules-dialog">閉じる</button></div>
-    <p>白は画面の下側、黒は上側に座ります。黒の操作欄は、向かい側から読める向きです。先に15枚すべてを盤から上げると勝ちです。</p>
+    <div class="dialog-heading"><div><p class="eyebrow">HOW TO PLAY</p><h2 id="rules-title">バックギャモンの遊び方</h2></div><button type="button" data-close="rules-dialog">閉じる</button></div>
+    <p id="rules-intro"></p>
     <ol class="rules-list">
       <li><strong>先攻を決める</strong><br>1個ずつ振って、大きい目の人が先攻。その2つの出目で最初の手を進めます。同じ目なら振り直します。</li>
       <li><strong>駒と移動先をタップ</strong><br>白は上段を左へ、下段を右へ。黒は下段を左へ、上段を右へ進みます（画面の下から見た方向）。出目1つにつき1回移動。ゾロ目は同じ数を4回使います。1枚を続けて動かすときも、1回ずつ移動先を選びます。</li>
@@ -39,7 +38,24 @@
       <li><strong>Undoと手番の確定</strong><br>「1手戻す」で、今の手番の駒移動を1手ずつ取り消せます。すべて使い終わったら「手番を確定」。確定後は戻せません。サイコロを振り直すことはできません。</li>
     </ol>
     <p class="rule-note">1局ごとに勝敗を決めます。ダブリングキューブと累積得点はありません。勝ち方は通常勝ち・ギャモン・バックギャモンで表示します。</p>
+    <p class="rule-note">サイコロは全難易度で同じ公平な抽選です。強さによる出目の補正や振り直しはありません。プロ級は意図的に弱くせず、相手の次の出目と応手まで考えますが、完全無欠なプレイを保証するものではありません。</p>
     <p class="rule-source"><a href="https://www.bkgm.com/rules.html" target="_blank" rel="noreferrer">参照した一般ルール ↗</a></p>
+  </dialog>
+  <dialog id="setup-dialog" aria-labelledby="setup-title">
+    <p class="eyebrow">LET'S PLAY</p><h2 id="setup-title">対戦を選ぼう</h2>
+    <fieldset class="level-options mode-options"><legend>対戦方式</legend>
+      <label><input type="radio" name="mode" value="cpu" checked><span><strong>CPU対戦</strong><small>ひとりで、4段階の相手と。</small></span></label>
+      <label><input type="radio" name="mode" value="pvp"><span><strong>2人対戦</strong><small>同じ端末で、向かい合って。</small></span></label>
+    </fieldset>
+    <p id="setup-description">あなたは白、CPUは黒。先攻はサイコロで決まります。</p>
+    <fieldset class="level-options" id="cpu-levels"><legend>CPUの強さ</legend>
+      <label><input type="radio" name="level" value="beginner" checked><span><strong>初級</strong><small>まずは駒を進める、やさしい相手。</small></span></label>
+      <label><input type="radio" name="level" value="intermediate"><span><strong>中級</strong><small>ヒットや守りも考える相手。</small></span></label>
+      <label><input type="radio" name="level" value="advanced"><span><strong>上級</strong><small>安全な形と封鎖を組み立てる相手。</small></span></label>
+      <label><input type="radio" name="level" value="pro"><span><strong>プロ級</strong><small>相手の次の出目と応手まで読む最強設定。</small></span></label>
+    </fieldset>
+    <p class="setup-note">対局中に始めると、今の対局を終了して新しい盤に戻ります。</p>
+    <div class="dialog-actions"><button type="button" data-close="setup-dialog">キャンセル</button><button type="button" class="primary" id="start-game">対局を始める</button></div>
   </dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <p class="eyebrow">NEW GAME</p><h2 id="reset-title">はじめから遊びますか？</h2>

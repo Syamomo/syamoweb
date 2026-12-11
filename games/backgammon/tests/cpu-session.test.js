@@ -4,10 +4,11 @@ import { createCpuSession } from '../cpu-session.js';
 import { createGame, rollOpening, rollDice, playMove, legalTurns, finishTurn } from '../engine.js';
 
 function setup(initial = rollOpening(createGame(), [1, 6])) {
-  let state = initial, paused = false, level = 'pro', now = 0, timerId = 0;
+  let state = initial, paused = false, enabled = true, level = 'pro', now = 0, timerId = 0;
   const workers = [], jobs = new Map(), callbacks = [], calls = [], errors = [];
   const cpu = createCpuSession({
     getState: () => state, getLevel: () => level, isPaused: () => paused,
+    isEnabled: () => enabled,
     onRoll() { calls.push('roll'); state = rollDice(state, [3, 4]); },
     onMove(move) { calls.push('move'); state = playMove(state, move); cpu.pump(); },
     onFinish() { calls.push('finish'); state = finishTurn(state); cpu.pump(); },
@@ -21,6 +22,7 @@ function setup(initial = rollOpening(createGame(), [1, 6])) {
   });
   return { cpu, calls, errors, workers, callbacks,
     get state() { return state; }, set state(s) { state = s; }, set paused(p) { paused = p; }, set level(v) { level = v; },
+    set enabled(value) { enabled = value; },
     reply(w = workers.at(-1), moves = legalTurns(state)[0].moves) { w.onmessage({ data: { id: w.request.id, moves } }); },
     advance(ms) { const end = now + ms; for (;;) {
       const next = [...jobs].filter(([, j]) => j.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
@@ -39,6 +41,23 @@ test('opening CPU turn uses existing dice, moves stepwise, then hands control to
   t.advance(1); assert.deepEqual(t.calls, ['move']);
   t.advance(2000); assert.deepEqual(t.calls, ['move', 'move', 'finish']);
   assert.equal(t.state.turn, 'white'); assert.equal(t.state.phase, 'roll');
+});
+
+test('two-player mode never starts CPU rolls or workers on the black turn', () => {
+  for (const state of [rollOpening(createGame(), [1, 6]), { ...createGame(), turn: 'black', phase: 'roll' }]) {
+    const t = setup(state); t.enabled = false; t.cpu.pump(); t.advance(5000);
+    assert.equal(t.workers.length, 0); assert.deepEqual(t.calls, []); assert.equal(t.state, state);
+  }
+});
+
+test('switching to two-player mode rejects pending CPU replies, errors and moves', () => {
+  const t = setup(); t.cpu.pump(); const worker = t.workers[0], moves = legalTurns(t.state)[0].moves;
+  t.enabled = false; t.reply(worker, moves); worker.onerror(); t.advance(5000);
+  assert.deepEqual(t.calls, []); assert.deepEqual(t.errors, []);
+  t.cpu.cancel(); t.state = rollOpening(createGame(), [1, 6]); t.enabled = true; t.cpu.pump();
+  t.reply(); t.enabled = false; t.advance(5000); assert.deepEqual(t.calls, []);
+  t.cpu.cancel(); t.enabled = true; t.cpu.pump(); t.reply(); t.advance(5000);
+  assert.equal(t.state.turn, 'white');
 });
 
 test('CPU rolls exactly once despite repeated render notifications', () => {

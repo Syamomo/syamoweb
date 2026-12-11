@@ -3,6 +3,7 @@ import { legalMoves, playMove } from './engine.js';
 // Own all asynchronous CPU work in one cancelable session. Reset terminates the
 // worker; tokens and position identity also reject already queued callbacks.
 export function createCpuSession({ getState, getLevel, isPaused, onRoll, onMove, onFinish,
+  isEnabled = () => true,
   onStatus, onError, createWorker = () => new Worker(new URL('./cpu-worker.js', import.meta.url), { type: 'module' }),
   setTimer = setTimeout, clearTimer = clearTimeout }) {
   let serial = 0, worker = null, timer = null, busy = false, failed = false;
@@ -16,14 +17,14 @@ export function createCpuSession({ getState, getLevel, isPaused, onRoll, onMove,
   function schedule(callback, delay, token, expected) {
     timer = setTimer(() => {
       timer = null;
-      if (serial !== token || getState() !== expected) return;
+      if (serial !== token || getState() !== expected || !isEnabled()) return;
       if (isPaused()) { schedule(callback, 120, token, expected); return; }
       try { callback(); } catch (error) { fail(error); }
     }, delay);
   }
   function pump() {
     const state = getState();
-    if (busy || failed || isPaused() || state.turn !== 'black' || !['roll', 'moving'].includes(state.phase)) return;
+    if (!isEnabled() || busy || failed || isPaused() || state.turn !== 'black' || !['roll', 'moving'].includes(state.phase)) return;
     busy = true;
     const token = ++serial;
     if (state.phase === 'roll') {
@@ -39,9 +40,9 @@ export function createCpuSession({ getState, getLevel, isPaused, onRoll, onMove,
     onStatus('考えています…');
     try {
       worker = createWorker();
-      worker.onerror = () => { if (token === serial) fail(new Error('CPU worker failed.')); };
+      worker.onerror = () => { if (token === serial && isEnabled()) fail(new Error('CPU worker failed.')); };
       worker.onmessage = ({ data }) => {
-        if (token !== serial || data.id !== token || getState() !== state) return;
+        if (token !== serial || data.id !== token || getState() !== state || !isEnabled()) return;
         if (data.progress) { onStatus(`考えています… ${data.progress.done}/${data.progress.total}`); return; }
         if (data.error) { fail(new Error(data.error)); return; }
         // Validate the ENTIRE response before applying even the first move.

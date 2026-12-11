@@ -166,3 +166,32 @@ export function randomDie(randomBytes = bytes => globalThis.crypto.getRandomValu
   do { randomBytes(bytes); } while (bytes[0] >= 252);
   return bytes[0] % 6 + 1;
 }
+
+// Enumerate complete turns with the same primitives as the interactive rules.
+// Merge transpositions, but retain one reproducible move order for animation.
+export function legalTurns(state) {
+  if (state.phase !== 'moving') return [];
+  const player = state.turn;
+  const visited = new Set();
+  let longest = -1;
+  let results = [];
+  function visit(position, dice, moves) {
+    const key = `${position.board}|${position.bar.white},${position.bar.black}|${position.off.white},${position.off.black}|${[...dice].sort()}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+    const available = position.off[player] === 15 ? [] : [...new Set(dice)].flatMap(die => movesForDie(position, player, die));
+    if (!available.length) {
+      if (moves.length < longest) return;
+      if (moves.length > longest) { longest = moves.length; results = []; }
+      results.push({ moves, state: { ...state, ...position, remaining: dice, history: [] } });
+      return;
+    }
+    for (const move of available) visit(advance(position, player, move), withoutDie(dice, move.die), [...moves, move]);
+  }
+  visit(state, state.remaining, []);
+  if (longest === 1 && state.remaining.length === 2 && state.remaining[0] !== state.remaining[1]) {
+    const higher = Math.max(...results.map(r => r.moves[0].die));
+    results = results.filter(r => r.moves[0].die === higher);
+  }
+  return results;
+}

@@ -1,9 +1,16 @@
 import { createGame, rollOpening, rollDice, legalMoves, playMove, undoMove, finishTurn, randomDie } from './engine.js';
 import { createDiceAnimator } from './dice-animation.js';
 import { createGameSounds } from './game-sounds.js';
+import { LEVELS } from './cpu.js';
+import { createCpuSession } from './cpu-session.js';
 
 const $ = id => document.getElementById(id);
-const name = player => player === 'white' ? '白' : '黒';
+let mode = new URLSearchParams(window.location.search).get('mode') === 'pvp' ? 'pvp' : 'cpu';
+const isHuman = player => mode === 'pvp' || player === 'white';
+const name = player => mode === 'pvp' ? (player === 'white' ? '白' : '黒') : (player === 'white' ? 'あなた（白）' : 'CPU（黒）');
+let level = 'beginner';
+let cpuStatus = '';
+let cpuError = false;
 let game = createGame();
 let selected = null;
 let preferredDie = null;
@@ -17,6 +24,23 @@ const trays = {};
 const resultNames = { single: '通常勝ち', gammon: 'ギャモン', backgammon: 'バックギャモン' };
 const pips = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const sounds = createGameSounds({ dice: $('dice-sound'), move: $('move-sound') });
+const cpu = createCpuSession({
+  getState: () => game, getLevel: () => level,
+  isEnabled: () => mode === 'cpu',
+  isPaused: () => Boolean(rolling) || Boolean(document.querySelector('dialog[open]')),
+  onRoll: startRoll,
+  onMove(move) { game = playMove(game, move); sounds.playMove(); render(); },
+  onFinish() { game = finishTurn(game); render(); },
+  onStatus(status) {
+    cpuStatus = status;
+    if (!rails.white || !status) return;
+    for (const ui of Object.values(rails)) {
+      ui.title.textContent = `CPU（${LEVELS[level].label}）の番です`;
+      ui.detail.textContent = status;
+    }
+  },
+  onError() { cpuError = true; render(); },
+});
 const diceAnimator = createDiceAnimator({
   onFrame(frame) { rolling = frame; paintRollingDice(); },
   onComplete(dice) {
@@ -70,7 +94,7 @@ function diceHTML(value, used = false, chosen = false, interactive = false, open
 
 for (const player of ['black', 'white']) {
   const rail = $(`${player}-rail`);
-  rail.innerHTML = `<div class="player-tag"><span class="mini-checker ${player}" aria-hidden="true"></span><div><strong>${name(player)}</strong><span>${player === 'white' ? '手前' : '向かい側'}</span></div></div>
+  rail.innerHTML = `<div class="player-tag"><span class="mini-checker ${player}" aria-hidden="true"></span><div><strong>${player === 'white' ? 'あなた' : 'CPU'}</strong><span class="player-sub">${player === 'white' ? '白・手前' : '黒・' + LEVELS[level].label}</span></div></div>
     <div class="turn-copy"><strong class="turn-title" aria-live="polite"></strong><span class="turn-detail"></span></div>
     <div class="dice" aria-label="サイコロ"></div>
     <div class="rail-actions"><button type="button" class="undo-button">1手戻す<span class="button-sub">Undo</span></button><button type="button" class="primary turn-button"></button></div>`;
@@ -79,7 +103,8 @@ for (const player of ['black', 'white']) {
     dice: rail.querySelector('.dice'), undo: rail.querySelector('.undo-button'), primary: rail.querySelector('.turn-button'),
   };
   rails[player].primary.addEventListener('click', () => {
-    if (rolling) return;
+    if (rolling || !isHuman(player)) return;
+    if (cpuError) { cpuError = false; cpu.retry(); render(); return; }
     if (game.phase !== 'opening' && game.phase !== 'finished' && game.turn !== player) return;
     if (game.phase === 'finished') {
       restart();
@@ -92,7 +117,7 @@ for (const player of ['black', 'white']) {
     render();
   });
   rails[player].undo.addEventListener('click', () => {
-    if (rolling || game.turn !== player || game.phase !== 'moving' || !game.history.length) return;
+    if (rolling || !isHuman(player) || game.turn !== player || game.phase !== 'moving' || !game.history.length) return;
     game = undoMove(game);
     selected = null;
     preferredDie = null;
@@ -100,13 +125,13 @@ for (const player of ['black', 'white']) {
   });
   rails[player].dice.addEventListener('click', event => {
     const die = event.target.closest('[data-die]');
-    if (rolling || !die || game.turn !== player) return;
+    if (rolling || !isHuman(player) || !die || game.turn !== player) return;
     preferredDie = preferredDie === Number(die.dataset.die) ? null : Number(die.dataset.die);
     render();
   });
 }
 
-// Both sets of controls keep their physical side; the shared board never rotates.
+// The board stays fixed. Labels face one player in CPU mode, two in PvP mode.
 for (let index = 0; index < 24; index++) {
   const top = index >= 12;
   const column = top ? index - 12 : 11 - index;
@@ -116,7 +141,7 @@ for (let index = 0; index < 24; index++) {
   point.className = `point ${top ? 'top' : 'bottom'} ${index % 2 ? 'sand' : 'clay'}`;
   point.style.gridColumn = String(column + 1 + (column >= 6 ? 1 : 0));
   point.style.gridRow = top ? '1' : '3';
-  point.innerHTML = `<span class="point-number">${top ? 24 - index : index + 1}</span><span class="stack"></span><span class="landing" aria-hidden="true"></span>`;
+  point.innerHTML = `<span class="point-number">${index + 1}</span><span class="stack"></span><span class="landing" aria-hidden="true"></span>`;
   point.addEventListener('click', () => choosePoint(index));
   points.set(index, point);
   board.append(point);
@@ -141,11 +166,11 @@ for (const player of ['black', 'white']) {
 }
 const center = document.createElement('div');
 center.className = 'board-center';
-center.innerHTML = '<span class="home-label black">黒のホーム</span><span class="board-signature">BACKGAMMON</span><span class="home-label white">白のホーム</span>';
+center.innerHTML = '<span class="home-label black">CPUのホーム</span><span class="board-signature">BACKGAMMON · CPU</span><span class="home-label white">あなたのホーム</span>';
 board.append(center);
 
 function choosePoint(target) {
-  if (rolling || game.phase !== 'moving') return;
+  if (rolling || !isHuman(game.turn) || game.phase !== 'moving') return;
   const moves = legalMoves(game);
   if (selected !== null) {
     const candidates = moves.filter(move => move.from === selected && move.to === target);
@@ -177,6 +202,8 @@ function currentMessage(moves) {
   if (game.phase === 'finished') return {
     title: `${name(game.result.winner)}の勝ち！`, detail: `${resultNames[game.result.kind]} · 15枚すべて上がりました`,
   };
+  if (cpuError) return { title: 'CPUの処理を再試行できます', detail: '出目と盤面を保ったまま、もう一度考えます。' };
+  if (mode === 'cpu' && game.turn === 'black') return { title: `CPU（${LEVELS[level].label}）の番です`, detail: cpuStatus || '次の手を準備しています。' };
   if (game.off[game.turn] === 15) return { title: `${name(game.turn)}が15枚上がりました`, detail: '確定すると勝利です。まだ戻せます。' };
   if (game.phase === 'roll') return { title: `${name(game.turn)}の番です`, detail: 'サイコロを振って始めましょう。' };
   if (!moves.length) return {
@@ -191,22 +218,36 @@ function currentMessage(moves) {
 }
 
 function render() {
-  const moves = rolling ? [] : legalMoves(game);
+  const moves = rolling || !isHuman(game.turn) ? [] : legalMoves(game);
   const message = currentMessage(moves);
   if (preferredDie !== null && !game.remaining.includes(preferredDie)) preferredDie = null;
   board.dataset.phase = game.phase;
   board.dataset.turn = game.turn || '';
   board.dataset.rolling = String(Boolean(rolling));
+  document.body.dataset.mode = mode;
+  $('setup-button').textContent = '対戦を選ぶ';
+  $('mode-label').textContent = mode === 'cpu' ? `CPU対戦・${LEVELS[level].label}` : '2人対戦';
+  $('footer-mode').textContent = mode === 'cpu' ? 'CPU対戦' : '2人対戦';
+  document.querySelector('main').setAttribute('aria-label', mode === 'cpu' ? 'CPU対戦バックギャモン' : '2人対戦バックギャモン');
+  rails.black.root.setAttribute('aria-label', mode === 'cpu' ? 'CPU・黒の状況' : '黒の操作');
+  $('rules-intro').textContent = mode === 'cpu' ? 'あなたは白・画面の下側、CPUは黒・上側です。CPUは自動でサイコロを振り、駒を1手ずつ動かします。先に15枚すべてを盤から上げると勝ちです。' : '同じ端末を挟んで、白は画面の下側、黒は上側に座ります。黒の操作欄は向かい側から読める向きです。先に15枚すべてを盤から上げると勝ちです。';
+  document.querySelector('.home-label.black').textContent = mode === 'cpu' ? 'CPUのホーム' : '黒のホーム';
+  document.querySelector('.home-label.white').textContent = mode === 'cpu' ? 'あなたのホーム' : '白のホーム';
+  document.querySelector('.board-signature').textContent = 'BACKGAMMON';
   for (const player of ['white', 'black']) {
     const ui = rails[player];
+    ui.root.querySelector('.player-tag strong').textContent = mode === 'pvp' ? name(player) : player === 'white' ? 'あなた' : 'CPU';
+    ui.root.querySelector('.player-sub').textContent = mode === 'pvp' ? (player === 'white' ? '手前' : '向かい側') : player === 'white' ? '白・手前' : `黒・${LEVELS[level].label}`;
+    ui.root.querySelector('.rail-actions').hidden = !isHuman(player);
     const active = game.phase === 'opening' || game.phase === 'finished' || game.turn === player;
     ui.root.classList.toggle('active', active);
     ui.root.classList.toggle('winner', game.result?.winner === player);
-    ui.title.textContent = message.title;
-    ui.detail.textContent = message.detail;
-    ui.undo.disabled = Boolean(rolling) || game.turn !== player || game.phase !== 'moving' || !game.history.length;
-    ui.primary.disabled = Boolean(rolling) || !active || (game.phase === 'moving' && moves.length > 0);
-    ui.primary.textContent = rolling ? '振っています…' : game.phase === 'opening' ? (game.openingDice.length ? 'もう一度振る' : '先攻を決める') :
+    const waiting = mode === 'cpu' && player === 'black' && game.turn === 'white' && game.phase !== 'finished';
+    ui.title.textContent = waiting ? 'あなたの手番を待っています' : message.title;
+    ui.detail.textContent = waiting ? LEVELS[level].description : message.detail;
+    ui.undo.disabled = Boolean(rolling) || !isHuman(player) || game.turn !== player || game.phase !== 'moving' || !game.history.length;
+    ui.primary.disabled = !isHuman(player) || (!cpuError && (Boolean(rolling) || !active || (game.phase === 'moving' && moves.length > 0)));
+    ui.primary.textContent = cpuError ? 'CPUを再試行' : mode === 'cpu' && game.turn === 'black' && game.phase !== 'finished' ? 'CPUの手番' : rolling ? '振っています…' : game.phase === 'opening' ? (game.openingDice.length ? 'もう一度振る' : '先攻を決める') :
       game.phase === 'roll' ? 'サイコロを振る' : game.phase === 'finished' ? 'もう一局' :
         game.off[game.turn] === 15 ? '勝利を確定' : '手番を確定';
     ui.dice.setAttribute('aria-busy', String(Boolean(rolling)));
@@ -225,7 +266,7 @@ function render() {
       ui.dice.innerHTML = all.map(d => {
         const i = remaining.indexOf(d);
         if (i >= 0) remaining.splice(i, 1);
-        const interactive = active && game.phase === 'moving' && i >= 0;
+        const interactive = isHuman(player) && active && game.phase === 'moving' && i >= 0;
         return diceHTML(d, i < 0, d === preferredDie, interactive);
       }).join('');
     }
@@ -242,6 +283,8 @@ function render() {
     point.classList.toggle('selected', selected === index);
     point.classList.toggle('destination', destination);
     point.classList.toggle('movable', source);
+    point.classList.toggle('cpu-last', mode === 'cpu' && game.lastMove?.player === 'black' && game.lastMove.to === index);
+    point.querySelector('.point-number').textContent = String(mode === 'pvp' && index >= 12 ? 24 - index : index + 1);
     point.setAttribute('aria-label', `白の${index + 1}・黒の${24 - index}ポイント、${count ? `${name(player)}${count}枚` : '駒なし'}${destination ? '、移動先' : ''}`);
     point.setAttribute('aria-pressed', String(selected === index));
     point.querySelector('.stack').innerHTML = Array.from({ length: Math.min(count, 5) }, (_, i) =>
@@ -261,9 +304,12 @@ function render() {
     tray.setAttribute('aria-label', `${name(player)}の上がり、${game.off[player]}枚${destination ? '、ここへ上げる' : ''}`);
     tray.innerHTML = `<span class="tray-label">上がり</span><strong>${game.off[player]}<small>/15</small></strong><span class="borne-checkers">${'<i></i>'.repeat(game.off[player])}</span>`;
   }
+  cpu.pump();
 }
 
 function restart() {
+  cpu.cancel();
+  cpuError = false;
   diceAnimator.cancel();
   pendingRoll = null;
   rolling = null;
@@ -276,14 +322,38 @@ function restart() {
 
 function openDialog(id, trigger) {
   const dialog = $(id);
-  dialog.classList.toggle('facing-black', trigger?.closest('.black-rail') !== null && trigger?.closest('.black-rail') !== undefined);
   dialog.showModal();
 }
+function syncSetup() {
+  const useCpu = document.querySelector('input[name="mode"]:checked').value === 'cpu';
+  $('cpu-levels').hidden = !useCpu;
+  $('cpu-levels').disabled = !useCpu;
+  $('setup-description').textContent = useCpu ? 'あなたは白、CPUは黒。先攻はサイコロで決まります。' : '同じ端末を挟んで、白は手前、黒は向かい側。先攻はサイコロで決まります。';
+}
+function showSetup() {
+  document.querySelector(`input[name="mode"][value="${mode}"]`).checked = true;
+  document.querySelector(`input[name="level"][value="${level}"]`).checked = true;
+  syncSetup();
+  openDialog('setup-dialog');
+}
+$('setup-button').addEventListener('click', showSetup);
+document.querySelectorAll('input[name="mode"]').forEach(input => input.addEventListener('change', syncSetup));
+$('start-game').addEventListener('click', () => {
+  cpu.cancel();
+  mode = document.querySelector('input[name="mode"]:checked').value;
+  level = document.querySelector('input[name="level"]:checked').value;
+  $('setup-dialog').close();
+  restart();
+});
 $('rules-button').addEventListener('click', event => openDialog('rules-dialog', event.target));
 $('reset-button').addEventListener('click', event => openDialog('reset-dialog', event.target));
 $('confirm-reset').addEventListener('click', () => { $('reset-dialog').close(); restart(); });
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).close()));
+document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => cpu.pump()));
+window.addEventListener('pagehide', () => cpu.cancel());
+window.addEventListener('pageshow', () => cpu.pump());
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !document.querySelector('dialog[open]')) { selected = null; preferredDie = null; render(); }
 });
 render();
+showSetup();
