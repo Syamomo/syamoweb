@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 467 168" role="img" aria-label="BLOCK BURST">
+ <defs>
+  <path id="b" fill-rule="evenodd" d="M0 0h59l10 10v19l-8 8 8 7v20L57 76H0zm19 15v14h27l4-4v-7l-3-3zm0 29v16h28l4-4v-8l-4-4z"/>
+  <path id="l" d="M0 0h20v59h46v17H0z"/>
+  <path id="o" fill-rule="evenodd" d="M13 0h47l12 12v52L60 76H13L0 63V13zm7 22v32l5 5h22l5-5V22l-5-5H25z"/>
+  <path id="c" d="M12 0h47l12 12v13H51v-3l-5-5H25l-5 5v32l5 5h21l5-5v-4h20v14L59 76H12L0 64V12z"/>
+  <path id="k" d="M0 0h20v28h8L50 0h25L45 37l29 39H49L28 47h-8v29H0z"/>
+  <path id="u" d="M0 0h20v54l5 5h21l5-5V0h20v64L59 76H12L0 64z"/>
+  <path id="r" fill-rule="evenodd" d="M0 0h58l12 12v27L58 50h-4l19 26H49L32 51H20v25H0zm20 16v19h26l5-5v-9l-5-5z"/>
+  <path id="s" d="M12 0h46l12 12v10H50l-4-5H24l-5 5v5l5 4h34l12 12v20L57 76H12L0 64v-9h20l5 5h21l5-5v-5l-5-4H12L0 34V12z"/>
+  <path id="t" d="M0 0h73v17H47v59H26V17H0z"/>
+ </defs>
+ <g transform="translate(34 3) skewX(-12) scale(1.085 1)" fill="#f5f7ff"><use href="#b"/><use href="#l" x="76"/><use href="#o" x="148"/><use href="#c" x="226"/><use href="#k" x="303"/></g>
+ <g transform="translate(18 88) skewX(-12) scale(1.085 1)" fill="#c1ff4a"><use href="#b"/><use href="#u" x="76"/><use href="#r" x="154"/><use href="#s" x="232"/><use href="#t" x="309"/></g>
+ <g fill="#c1ff4a" transform="translate(410 128) skewX(-18)"><path d="M0 0h25v7H0zm4 12h32v7H4zm5 12h35v7H9z"/></g>
+</svg>
